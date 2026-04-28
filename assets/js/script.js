@@ -1,8 +1,12 @@
 class API {
     async buscarCanciones(query) {
-        // proxy para evitar CORS
-        const url = `https://cors-anywhere.herokuapp.com/https://api.deezer.com/search?q=${query}`;
+        const url = `https://api.lyrics.ovh/suggest/${query}`;
+        const res = await fetch(url);
+        return await res.json();
+    }
 
+    async obtenerLetra(artista, cancion) {
+        const url = `https://api.lyrics.ovh/v1/${artista}/${cancion}`;
         const res = await fetch(url);
         return await res.json();
     }
@@ -18,24 +22,23 @@ class UI {
         this.cancionSeleccionada = null;
     }
 
-    mostrarResultados(canciones, query) {
+    mostrarResultados(canciones) {
         const lista = document.getElementById("lista");
         lista.innerHTML = "";
 
-        if (!canciones || canciones.length === 0) {
-            lista.innerHTML = "<div class='list-group-item'>No hay resultados</div>";
-            return;
-        }
+        if (!canciones) return;
 
-        canciones.slice(0, 15).forEach(cancion => {
+        canciones.slice(0, 10).forEach(c => {
             const item = document.createElement("div");
             item.className = "list-group-item list-group-item-dark";
-
-            item.textContent = `${cancion.title} - ${cancion.artist.name}`;
+            item.textContent = `${c.title} - ${c.artist.name}`;
 
             item.onclick = () => {
-                document.getElementById("busqueda").value = cancion.title;
-                this.cancionSeleccionada = cancion;
+                document.getElementById("busqueda").value = c.title;
+                this.cancionSeleccionada = {
+                    artista: c.artist.name,
+                    titulo: c.title
+                };
                 lista.innerHTML = "";
             };
 
@@ -43,21 +46,19 @@ class UI {
         });
     }
 
-    mostrarCancion(cancion) {
+    mostrarLetra(data) {
         const contenedor = document.getElementById("resultado");
 
-        contenedor.innerHTML = `
-            <div class="card p-4 bg-dark text-white shadow">
-                <h4 class="text-success">${cancion.title}</h4>
-                <p>${cancion.artist.name}</p>
-
-                <img src="${cancion.album.cover_medium}" class="img-fluid mb-3">
-
-                <audio controls>
-                    <source src="${cancion.preview}" type="audio/mpeg">
-                </audio>
-            </div>
-        `;
+        if (data.lyrics) {
+            contenedor.innerHTML = `
+                <div class="card p-4 bg-dark text-white shadow">
+                    <h4 class="text-success">Letra</h4>
+                    <p>${data.lyrics}</p>
+                </div>
+            `;
+        } else {
+            contenedor.innerHTML = "<p>No se encontró la letra</p>";
+        }
     }
 
     mostrarIP(ip) {
@@ -70,45 +71,34 @@ const ui = new UI();
 
 let timeout = null;
 
-// 🔍 AUTOCOMPLETE DESDE 1 LETRA
+// 🔍 BUSCADOR (desde 1 letra)
 document.getElementById("busqueda").addEventListener("input", (e) => {
     clearTimeout(timeout);
 
-    const query = e.target.value.trim().toLowerCase();
-    const lista = document.getElementById("lista");
+    const query = e.target.value.trim();
 
     if (query.length < 1) {
-        lista.innerHTML = "";
+        document.getElementById("lista").innerHTML = "";
         return;
     }
 
     timeout = setTimeout(async () => {
-        try {
-            const data = await api.buscarCanciones(query);
-
-            console.log(data);
-
-            // 🔥 FILTRAR por inicio de palabra
-            const filtradas = data.data.filter(cancion =>
-                cancion.title.toLowerCase().startsWith(query)
-            );
-
-            ui.mostrarResultados(filtradas, query);
-
-        } catch (error) {
-            console.error("Error:", error);
-        }
+        const data = await api.buscarCanciones(query);
+        ui.mostrarResultados(data.data);
     }, 400);
 });
 
 // 🎵 BOTÓN
-document.getElementById("buscar").addEventListener("click", () => {
+document.getElementById("buscar").addEventListener("click", async () => {
     if (!ui.cancionSeleccionada) {
         alert("Selecciona una canción de la lista");
         return;
     }
 
-    ui.mostrarCancion(ui.cancionSeleccionada);
+    const { artista, titulo } = ui.cancionSeleccionada;
+
+    const data = await api.obtenerLetra(artista, titulo);
+    ui.mostrarLetra(data);
 });
 
 // 🌐 IP
