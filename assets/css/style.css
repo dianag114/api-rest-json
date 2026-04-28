@@ -1,0 +1,31 @@
+body {
+    background-color: #121212;
+    color: white;
+}
+
+.card {
+    border-radius: 15px;
+}
+
+.btn-success {
+    background-color: #1db954;
+    border: none;
+}
+
+.btn-success:hover {
+    background-color: #1ed760;
+}
+
+#lista {
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.list-group-item {
+    cursor: pointer;
+}
+
+.list-group-item:hover {
+    background-color: #1db954;
+    color: white;
+}
